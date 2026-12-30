@@ -138,6 +138,36 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
 .voz{position:absolute;right:-8px;bottom:-8px;width:24px;height:24px;border-radius:50%;background:#333d;display:flex;align-items:center;justify-content:center;font-size:13px}
 .voz.on{background:#c0202b;box-shadow:0 0 10px 3px #ff5a5a}
 #rotate{top:auto;bottom:4px}
+#banner{top:4px;translate:-50% 0;font-size:clamp(.95rem,2.6vw,1.4rem);padding:5px 14px;border-width:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#voiceBar{flex-direction:row}
+.panel.top{top:8px;bottom:auto}
+.bubble.talk{width:max-content;max-width:200px;white-space:normal;overflow-wrap:anywhere;font-size:17px;font-weight:700;line-height:1.2;animation:pop 3s both}
+#phrases{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+#phrases button{font-size:.8rem;padding:6px 8px}
+#chatForm{flex-wrap:nowrap}
+#chatForm input{flex:1;min-width:0}
+#chatLog{font-size:.85rem;overflow-wrap:anywhere}
+#playerList .row{margin-top:8px;justify-content:space-between;flex-wrap:nowrap}
+#playerList span{overflow-wrap:anywhere;min-width:0}
+#playerList h3{font-size:.8rem;margin:12px 0 0;color:#b8c5d1}
+.choro{position:absolute;left:50%;top:-4px;translate:-50% 0;z-index:3;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.choro .bird{position:relative;font-size:40px;line-height:1;animation:sob .6s ease-in-out var(--t) infinite}
+.choro i{position:absolute;top:12px;left:-6px;font-size:14px;font-style:normal;animation:tear .8s ease-in var(--t) infinite}
+.choro i+i{left:auto;right:-6px;animation-delay:calc(var(--t) + .4s)}
+.choro b{font-size:15px;color:#ffe14d;text-shadow:0 2px 3px #000,0 0 4px #000}
+.choro.mini{left:auto;right:-30px;top:auto;bottom:4px;translate:none}
+.choro.mini .bird{font-size:28px}
+.choro.mini b{display:none}
+@keyframes sob{0%,100%{rotate:-9deg}50%{rotate:9deg;translate:0 3px}}
+@keyframes tear{from{opacity:1;translate:0 0}to{opacity:0;translate:0 26px}}
+#champ{position:absolute;inset:0;z-index:14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,#000c,#0005);overflow:hidden}
+#dancer{font-size:clamp(70px,22vmin,170px);line-height:1.1;animation:dance 1.28s ease-in-out infinite;z-index:1}
+#champName{font-size:clamp(1.1rem,4vw,2rem);font-weight:900;color:#ffd34d;text-align:center;text-shadow:0 3px 6px #000;padding:0 12px;overflow-wrap:anywhere;z-index:1}
+#champClose{z-index:1}
+#confetti i{position:absolute;top:-20px;width:9px;height:15px;animation:fall linear infinite}
+@keyframes fall{to{translate:0 110vh;rotate:720deg}}
+@keyframes dance{0%,100%{transform:translateX(-30px) rotate(-18deg)}25%{transform:translateY(-22px) scale(1.1)}50%{transform:translateX(30px) rotate(18deg)}75%{transform:translateY(-22px) scaleX(-1.1)}}
+@media (prefers-reduced-motion:reduce){.choro *,#dancer,#confetti i{animation:none!important}#confetti{display:none}}
 </style>
 </head>
 <body>
@@ -178,7 +208,13 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
   <div id="stage">
     <button id="rotate" hidden>📱↻ Deite o celular para ver melhor</button>
     <div id="banner" role="alert" hidden></div>
-    <div id="voiceBar"><button id="voice"></button><button id="mic" hidden></button></div>
+    <div id="champ" hidden>
+      <div id="confetti" aria-hidden="true"></div>
+      <div id="dancer"></div>
+      <div id="champName" role="status"></div>
+      <button id="champClose">Fechar</button>
+    </div>
+    <div id="voiceBar"><button id="voice"></button><button id="mic" hidden></button><button id="voiceMore" hidden aria-label="Volume e opções de voz">🎚️</button></div>
     <div id="table">
       <div id="oval"></div>
       <div id="pot" class="spot"></div>
@@ -206,7 +242,9 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
       <div class="grid"><button id="pause"></button><button id="lock" title="Impede a entrada de novos jogadores"></button></div>
     </div>
     <div id="menu">
+      <button data-panel="chatPanel" id="chatBtn" aria-label="Chat de texto">💬</button>
       <button data-panel="reactPanel" aria-label="Reações">😀</button>
+      <button data-panel="playersPanel" id="playersBtn" aria-label="Jogadores" hidden>👥</button>
       <button data-panel="loanPanel" id="loanBtn" aria-label="Empréstimos">💰</button>
       <button data-panel="logPanel" aria-label="Histórico">📜</button>
       <button id="mute"></button>
@@ -214,6 +252,18 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
       <button id="full" aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>
     <div id="meta">Mesa <strong id="roomCode"></strong><br><span id="info"></span></div>
+  </div>
+  <div class="panel top" id="chatPanel" hidden>
+    <form class="row" id="chatForm"><input id="chatInput" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Escreva aqui…" aria-label="Mensagem"><button class="primary">Enviar</button></form>
+    <div id="phrases"></div>
+    <div id="chatLog"></div>
+  </div>
+  <div class="panel" id="playersPanel" hidden><strong>Jogadores na mesa</strong><div id="playerList"></div></div>
+  <div class="panel top" id="voicePanel" hidden>
+    <strong>Voz da sala</strong>
+    <div class="row" style="margin-top:8px"><button id="deaf"></button><button id="leave">📴 Sair da voz</button></div>
+    <label id="volumeBox">Volume das vozes <input type="range" id="volume" min="0" max="100" step="5"></label>
+    <div class="muted" id="volumeNote" hidden>Neste aparelho, ajuste o volume pelos botões do celular.</div>
   </div>
   <div class="panel" id="reactPanel" hidden><div id="reactions"></div></div>
   <div class="panel" id="loanPanel" hidden>
@@ -451,10 +501,77 @@ function settle(g){
     }
   });
 }
+// expulsão: o jogador desiste da mão e sai da lista quando ela termina
+function kick(g, i){
+  const p = g.players[i];
+  if (i <= 0 || !p || p.kicked) return false; // o lugar 0 é o anfitrião
+  p.kicked = true; p.online = false;
+  (g.banned ??= []).push(p.cid);
+  const involved = d => d.from === i || d.to === i;
+  (g.frozen ??= []).push(...(g.debts || []).filter(involved).map(d => ({...d, fromCid: g.players[d.from].cid, toCid: g.players[d.to].cid, away: g.handNo})));
+  g.debts = (g.debts || []).filter(d => !involved(d));
+  g.requests = (g.requests || []).filter(r => r.from !== i && r.to !== i);
+  note(g, `${p.name} foi removido da mesa`);
+  if (running(g) && p.inHand && !p.folded) {
+    if (g.turn === i) act(g, i, "fold");
+    else {
+      p.folded = true; p.last = "removido"; g.seq++;
+      if (g.players.filter(x => x.inHand && !x.folded).length === 1) finish(g);
+    }
+  }
+  return true;
+}
+function removeKicked(g){
+  if (running(g)) return;
+  for (let i = g.players.length - 1; i > 0; i--) {
+    if (!g.players[i].kicked) continue;
+    const {cid, name, av, chips} = g.players[i];
+    (g.removed ??= []).push({cid, name, av, chips, asked: g.players[i].asked});
+    g.players.splice(i, 1);
+    const move = x => x > i ? x - 1 : x;
+    if (g.dealer >= i) g.dealer--;
+    (g.debts || []).forEach(d => { d.from = move(d.from); d.to = move(d.to); });
+    (g.requests || []).forEach(r => { r.from = move(r.from); r.to = move(r.to); });
+    g.winners = (g.winners || []).filter(x => x !== i).map(move);
+    g.busted = (g.busted || []).filter(x => x !== i).map(move);
+  }
+}
+// devolve as dívidas suspensas quando os dois lados estão de novo na mesa
+function thaw(g){
+  g.frozen = (g.frozen || []).filter(f => {
+    const from = g.players.findIndex(p => p.cid === f.fromCid && !p.kicked), to = g.players.findIndex(p => p.cid === f.toCid && !p.kicked);
+    if (from < 0 || to < 0) return true;
+    const {fromCid, toCid, away, ...d} = f;
+    (g.debts ??= []).push({...d, from, to, start: d.start + g.handNo - away}); // sem juros pelo tempo fora
+    return false;
+  });
+}
+// o dono autoriza a volta
+function allow(g, cid){
+  g.banned = (g.banned || []).filter(x => x !== cid);
+  const p = g.players.find(p => p.cid === cid);
+  if (p) { p.kicked = false; thaw(g); }
+  const r = (g.removed || []).find(r => r.cid === cid);
+  if (r) r.allowed = true;
+  note(g, `${(p || r)?.name} foi autorizado a voltar`);
+}
+// recoloca quem foi autorizado, com as mesmas fichas
+function readmit(g, cid){
+  const r = (g.removed || []).find(r => r.cid === cid && r.allowed);
+  if (!r || g.players.length >= 9) return false;
+  g.removed = g.removed.filter(x => x !== r);
+  let name = r.name, n = 2;
+  while (g.players.some(p => p.name === name)) name = r.name + " " + n++;
+  addPlayer(g, cid, name);
+  Object.assign(g.players[g.players.length - 1], {chips: r.chips, av: r.av});
+  thaw(g);
+  note(g, `${name} voltou à mesa`);
+  return true;
+}
 // empréstimos: podem ser pedidos a qualquer momento; as fichas só mudam entre as mãos
 function loan(g, me, kind, other, amount, value = amount){
   const p = g.players[me], o = g.players[other];
-  if (!p || !o || p === o) return false;
+  if (!p || !o || p === o || p.kicked || o.kicked) return false;
   g.requests ??= []; g.debts ??= [];
   if (kind === "ask") {
     if (p.chips > 0 || (running(g) && p.inHand && !p.folded) || !Number.isInteger(amount) || amount < 1 || o.chips <= amount) return false;
@@ -583,12 +700,19 @@ function host(saved){
     let cid = null;
     c.on("data", m => {
       if (!m || typeof m !== "object") return;
+      if (cid && conns.get(cid) !== c) return;
       if (m.t === "join") {
         if (cid || typeof m.cid !== "string") return;
+        if (G.banned?.includes(m.cid)) {
+          const who = G.players.find(p => p.cid === m.cid) || G.removed?.find(r => r.cid === m.cid);
+          if (who && !who.asked) { who.asked = true; say(`${who.name} quer voltar. Abra 👥 para autorizar.`); setTimeout(() => say(""), 6000); sync(); }
+          return c.send({t:"banned"});
+        }
         const name = String(m.name || "").trim().slice(0,16) || "Jogador";
         let i = G.players.findIndex(p => p.cid === m.cid);
         if (i < 0) i = G.players.findIndex((p,k) => k > 0 && !p.online && p.name.toLowerCase() === name.toLowerCase());
         if (i === 0) return c.send({t:"same"});
+        if (i < 0 && readmit(G, m.cid)) i = G.players.length - 1;
         if (i < 0) {
           if (G.locked) return c.send({t:"locked"});
           if (G.players.length >= 9) return c.send({t:"full"});
@@ -599,6 +723,8 @@ function host(saved){
           // outra aba do mesmo aparelho: a nova assume o lugar, a antiga sai
           const old = conns.get(G.players[i].cid);
           if (old && old !== c) { voiceUsers.delete(G.players[i].cid); conns.delete(G.players[i].cid); old.send({t:"kicked"}); setTimeout(() => old.close(), 500); }
+          const before = G.players[i].cid;
+          (G.frozen || []).forEach(f => { if (f.fromCid === before) f.fromCid = m.cid; if (f.toCid === before) f.toCid = m.cid; });
           G.players[i].cid = m.cid; G.players[i].online = true;
         }
         G.players.find(p => p.cid === m.cid).av = validAvatar(m.av);
@@ -607,6 +733,8 @@ function host(saved){
         relayReaction(G.players.findIndex(p => p.cid === cid), m.r);
       } else if (m.t === "loan" && cid) {
         if (loan(G, G.players.findIndex(p => p.cid === cid), m.kind, m.other, m.amount, m.value)) sync();
+      } else if (m.t === "chat" && cid) {
+        relayChat(G.players.findIndex(p => p.cid === cid), m.text);
       } else if (m.t === "voice" && cid) {
         setVoice(cid, m);
       } else if (m.t === "hurry" && cid) {
@@ -642,7 +770,17 @@ setInterval(() => {
     if (p) { note(G, `⏱ Tempo esgotado para ${p.name}`); if (act(G, G.turn, "fold")) sync(); }
   } else if (G.nextAt && Date.now() >= G.nextAt) { G.nextAt = 0; if (startHand(G)) sync(); }
 }, 250);
+function expel(i){
+  const p = G.players[i];
+  if (!p || !confirm(`Remover ${p.name} da mesa? Ele só volta se você autorizar. As dívidas dele ficam suspensas até a volta.`)) return;
+  const id = p.cid, c = conns.get(id);
+  if (!kick(G, G.players.indexOf(p))) return;
+  conns.delete(id); voiceUsers.delete(id);
+  if (c) { c.send({t:"banned"}); setTimeout(() => c.close(), 500); }
+  sync();
+}
 function sync(){
+  removeKicked(G);
   updateClocks();
   G.players.forEach((p,i) => { const c = conns.get(p.cid); if (c && c.open) c.send({t:"state", view: {...viewFor(G, i), voice: voiceList()}}); });
   receive({...viewFor(G, 0), voice: voiceList()}); render();
@@ -672,6 +810,8 @@ function join(){
       if (m.t === "locked") return fail("Esta mesa está trancada: só volta quem já estava nela.");
       if (m.t === "same") return fail("Este aparelho já é o anfitrião da mesa.");
       if (m.t === "kicked") { kicked = true; leaveVoice(false); return home("Você abriu o jogo em outra aba deste aparelho. Continue por lá."); }
+      if (m.t === "banned") { kicked = true; leaveVoice(false); return home("O dono da mesa removeu você. Para voltar, peça autorização a ele e toque em Entrar."); }
+      if (m.t === "chat") { if (V) showChat(m.seat, m.name, m.text); return; }
       if (m.t === "hurry") { if (V) showHurry(m.seat); return; }
       if (m.t === "full") return fail("A mesa está cheia (9 jogadores).");
       if (m.t === "react") { if (V) showReaction(m.seat, m.r); return; }
@@ -728,6 +868,7 @@ const SOUNDS = {
   tick: () => tone(0, .06, 1500, 1500, {type:"square", vol:.12}),
   hurry: () => [0, .22, .44].forEach(t => { tone(t, .16, 740, 740, {type:"square", vol:.22}); tone(t, .16, 932, 932, {type:"square", vol:.18}); }),
   quack: at => [0, .28].forEach(t => tone(at + t, .22, 520, 300, {type:"sawtooth", formant:1100, vol:.8, wobble:30})),
+  message: () => tone(0, .09, 990, 1180, {vol:.12}),
   turn: () => { tone(0, .12, 880, 880, {vol:.15}); tone(.13, .2, 1320, 1320, {vol:.15}); }
 };
 // mesma ordem de REACTIONS
@@ -917,6 +1058,33 @@ function between(i, f, turn = 0){
 }
 const at = (e, p) => { e.style.left = p.x + "px"; e.style.top = p.y + "px"; return e; };
 const CHIPS = [[1000,"#222"],[500,"#6b2f9e"],[100,"#1d4f9e"],[25,"#1d7a43"],[5,"#c0202b"],[1,"#9aa3ad"]];
+// escolhe para fichas e botão D um lugar livre, sem cobrir cartas, nomes ou avisos
+let betSpots = {};
+function box(e, p){
+  const w = e.offsetWidth, h = e.offsetHeight;
+  return {l: p.x - w / 2, r: p.x + w / 2, t: p.y - h / 2, b: p.y + h / 2};
+}
+const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+function placeMarkers(){
+  const center = e => ({x: parseFloat(e.style.left), y: parseFloat(e.style.top)});
+  const taken = [...document.querySelectorAll("#seats .seat"), $("board"), $("pot"), $("deck"), $("status")].map(e => box(e, center(e)));
+  document.querySelectorAll("#seats .bet, #seats .dealer").forEach(e => {
+    const i = +e.dataset.seat, seat = seatPos(i), options = [];
+    for (const turn of [0, .14, -.14, .26, -.26, .38, -.38])
+      for (const f of [.62, .54, .7, .46, .78]) options.push(between(i, f, turn));
+    for (const dx of [-120, 120, -160, 160])
+      for (const dy of [30, -10, 65, -55]) options.push({x: seat.x + dx, y: seat.y + dy});
+    let best = null, cost = Infinity;
+    for (const p of options) {
+      const b = box(e, p), inside = overlap(b, {l: 0, r: layout.W, t: 0, b: layout.H});
+      const c = taken.reduce((sum, o) => sum + overlap(b, o), 0) + ((b.r - b.l) * (b.b - b.t) - inside);
+      if (c < cost) { best = p; cost = c; }
+      if (!c) break;
+    }
+    at(e, best); taken.push(box(e, best));
+    if (e.classList.contains("bet")) betSpots[i] = best;
+  });
+}
 function chipStacks(amount){
   const box = el("div", "stacks");
   let rest = amount, stacks = 0;
@@ -940,14 +1108,16 @@ let seen = null;
 function chipMoves(){
   const old = seen;
   seen = {hand: V.handNo, phase: V.phase, bets: V.players.map(p => p.bet)};
-  if (!old) return;
+  if (!old || old.bets.length !== seen.bets.length) return;
   const pot = {x: layout.cx, y: layout.cy - 88};
+  const plate = i => { const p = seatPos(i); return {x: p.x - 50, y: p.y + (i === V.me ? 50 : 32)}; };
+  const spot = i => betSpots[i] || between(i, .62);
   V.players.forEach((p,i) => {
-    if (p.bet > (old.hand === V.handNo ? old.bets[i] || 0 : 0)) fly(seatPos(i), between(i, .62));
-    else if (!p.bet && old.bets[i] && old.hand === V.handNo) fly(between(i, .62), pot);
+    if (p.bet > (old.hand === V.handNo ? old.bets[i] || 0 : 0)) fly(plate(i), spot(i));
+    else if (!p.bet && old.bets[i] && old.hand === V.handNo) fly(spot(i), pot);
   });
   if (V.phase === "showdown" && old.phase !== "showdown")
-    V.winners.forEach(i => [0,1,2,3,4].forEach(k => fly(pot, seatPos(i), 250 + k * 90)));
+    V.winners.forEach(i => [0,1,2,3,4].forEach(k => fly(pot, plate(i), 250 + k * 90)));
 }
 let lastHand = 0;
 function render(){
@@ -955,6 +1125,8 @@ function render(){
   lastHand = V.handNo;
   tableSounds();
   checkBust();
+  checkTurn();
+  checkChampion();
   $("game").className = "theme" + (V.theme || 0);
   const n = V.players.length, order = i => (i - V.dealer - 1 + 2 * n) % n;
   const me = V.players[V.me];
@@ -982,8 +1154,9 @@ function render(){
     s.append(cards, plate);
     const b = bubbles.get(i);
     if (b) {
-      const [emoji, label] = REACTIONS[b.r], tag = el("div", "bubble");
-      tag.append(el("span", "", emoji), el("small", "", label));
+      const tag = el("div", "bubble");
+      if (b.text) { tag.classList.add("talk"); tag.textContent = b.text; }
+      else { const [emoji, label] = REACTIONS[b.r]; tag.append(el("span", "", emoji), el("small", "", label)); }
       // continua de onde parou se a tela for redesenhada
       tag.style.animationDelay = (b.until - 3000 - Date.now()) / 1000 + "s";
       s.append(tag);
@@ -993,16 +1166,25 @@ function render(){
     if (talking) plate.append(el("span", "voz" + (talking.open ? " on" : ""), talking.open ? "🎙️" : "🔇"));
     if (V.debts.some(d => d.from === i)) { s.classList.add("debtor"); plate.append(el("span", "fiado", "🙏 NO FIADO")); }
     const until = patinhos.get(i);
-    if (until > Date.now()) {
+    if (until > Date.now()) { // entrada de 2 segundos
       const duck = el("div", "patinho", "🦆 PATINHO!");
       duck.style.animationDelay = (until - 2000 - Date.now()) / 1000 + "s";
       s.append(duck);
+    } else if (broke) { // chora até voltar a ter fichas; sem cobrir cartas abertas
+      const sad = el("div", "choro" + (p.cards.length ? " mini" : ""));
+      const bird = el("div", "bird", "🦆");
+      bird.append(el("i", "", "💧"), el("i", "", "💧"));
+      sad.append(bird, el("b", "", "PATINHO!"));
+      // acompanha o relógio para não recomeçar quando a tela é redesenhada
+      sad.style.setProperty("--t", -(performance.now() % 4800) / 1000 + "s");
+      s.append(sad);
     }
     nodes.push(s);
-    if (p.bet) { const bet = at(el("div", "spot bet"), between(i, .62)); bet.append(chipStacks(p.bet), el("span", "", p.bet)); nodes.push(bet); }
-    if (i === V.dealer) nodes.push(at(el("div", "spot dealer", "D"), between(i, .66, .28)));
+    if (p.bet) { const bet = el("div", "spot bet"); bet.dataset.seat = i; bet.append(chipStacks(p.bet), el("span", "", p.bet)); nodes.push(bet); }
+    if (i === V.dealer) { const d = el("div", "spot dealer", "D"); d.dataset.seat = i; nodes.push(d); }
   });
   $("seats").replaceChildren(...nodes);
+  placeMarkers();
   chipMoves();
   connectVoice();
   $("handName").textContent = me.cards.length && V.board.length >= 3 ? HAND_NAMES[best([...me.cards, ...V.board])[0]] : "";
@@ -1036,6 +1218,24 @@ function render(){
     $("lock").textContent = G.locked ? "🔒 Trancada" : "🔓 Trancar";
   }
   $("reset").hidden = !isHost;
+  $("playersBtn").hidden = !isHost;
+  if (isHost) {
+    const entry = (text, label, cls, run, off) => {
+      const row = el("div", "row"), btn = el("button", cls, label);
+      btn.disabled = !!off; btn.onclick = run; row.append(el("span", "", text), btn);
+      return row;
+    };
+    const seated = G.players.map((p, i) => ({p, i})).slice(1), out = G.removed || [];
+    const back = r => () => { allow(G, r.cid); say(`Autorizado. Peça a ${r.name} para tocar em Entrar.`); setTimeout(() => say(""), 6000); sync(); };
+    const rows = seated.map(({p, i}) => p.kicked
+      ? entry(`${p.name} · sai ao fim da mão${p.asked ? " · quer voltar" : ""}`, "Permitir voltar", "primary", back(p))
+      : entry(p.name + (p.online ? "" : " (desconectado)"), "Expulsar", "danger", () => expel(i)));
+    if (out.length) rows.unshift(el("h3", "", "Removidos"), ...out.map(r => r.allowed
+      ? entry(`${r.name} · autorizado`, "Aguardando entrar", "", null, true)
+      : entry(r.name + (r.asked ? " · quer voltar" : ""), "Permitir voltar", "primary", back(r))), el("h3", "", "Na mesa"));
+    $("playerList").replaceChildren(...(rows.length ? rows : [el("div", "muted", "Ninguém entrou ainda.")]));
+    $("playersBtn").classList.toggle("alert", out.some(r => r.asked && !r.allowed) || G.players.some(p => p.kicked && p.asked));
+  }
   renderLoans();
   $("log").replaceChildren(...V.log.map(t => el("div", "", t)));
 }
@@ -1064,6 +1264,13 @@ function paintClock(){
   $("status").classList.toggle("urgent", !!V.turnEnd && secs(V.turnEnd) <= 10);
 }
 setInterval(paintClock, 200);
+const phone = matchMedia("(pointer:coarse)").matches;
+const buzz = pattern => { if (phone) navigator.vibrate?.(pattern); }; // iPhone não permite
+let buzzed = "";
+function checkTurn(){
+  const key = `${V.handNo}-${V.seq}`;
+  if (V.turn === V.me && V.turnEnd && key !== buzzed) { buzzed = key; buzz([300, 120, 300]); }
+}
 function checkBust(){
   const key = V.phase === "showdown" ? V.handNo : null;
   if (seenBust !== null && key && key !== seenBust && V.busted.length) {
@@ -1081,7 +1288,7 @@ function showHurry(seat){
   b.hidden = false; b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
   clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.hidden = true, 2000);
   play(SOUNDS.hurry);
-  if (seat === V.me) navigator.vibrate?.([200, 100, 200]);
+  if (seat === V.me) buzz([200, 100, 200]);
 }
 function relayHurry(from){
   if (from < 0 || !running(G) || G.turn < 0 || G.turn === from || Date.now() - (lastHurry.get(from) || 0) < 5000) return;
@@ -1109,12 +1316,23 @@ function tellVoice(){
   if (isHost) setVoice(myCid, m); else if (hostConn?.open) hostConn.send(m);
   paintVoice();
 }
+let deaf = false, volume = Number(store.get("volume") ?? 100);
+function applyVolume(){
+  calls.forEach(c => { c.audio.muted = deaf; c.audio.volume = volume / 100; });
+  $("deaf").textContent = deaf ? "🔇 Sala silenciada" : "🔈 Silenciar sala";
+  $("deaf").setAttribute("aria-pressed", deaf);
+}
 function paintVoice(){
   const join = $("voice"), talk = $("mic");
-  join.textContent = mic ? "📴 Sair da voz" : joiningVoice ? "Abrindo…" : "🎧 Entrar na voz";
+  join.hidden = !!mic;
+  $("voiceMore").hidden = !mic;
+  if (!mic) $("voicePanel").hidden = true;
+  applyVolume();
+  join.textContent = joiningVoice ? "Abrindo…" : "🎧 Entrar na voz";
   join.disabled = joiningVoice;
   talk.hidden = !mic;
-  talk.textContent = micOpen ? "🎙️ Microfone LIGADO" : "🔇 Microfone desligado";
+  talk.textContent = micOpen ? "🎙️ LIGADO" : "🔇 Mic";
+  talk.setAttribute("aria-label", micOpen ? "Desligar microfone" : "Ligar microfone");
   talk.classList.toggle("on", micOpen);
   talk.setAttribute("aria-pressed", micOpen);
 }
@@ -1129,7 +1347,7 @@ function dropCall(id){
 function track(call){
   const id = call.peer, entry = {call, audio: new Audio(), since: Date.now(), live: false};
   entry.audio.autoplay = true;
-  dropCall(id); calls.set(id, entry);
+  dropCall(id); calls.set(id, entry); applyVolume();
   call.on("stream", stream => { entry.live = true; entry.audio.srcObject = stream; entry.audio.play().catch(() => {}); });
   const end = () => { if (calls.get(id) === entry) dropCall(id); };
   call.on("close", end); call.on("error", end);
@@ -1155,8 +1373,15 @@ function leaveVoice(tell = true){
   [...calls.keys()].forEach(dropCall);
   if (tell) tellVoice(); else paintVoice();
 }
+$("voiceBar").onclick = e => e.stopPropagation();
+$("voiceMore").onclick = () => openPanel("voicePanel");
+$("leave").onclick = () => leaveVoice();
+$("deaf").onclick = () => { deaf = !deaf; applyVolume(); $("voiceMore").textContent = deaf ? "🔇" : "🎚️"; };
+$("volume").value = volume;
+$("volume").oninput = e => { volume = +e.target.value; store.set("volume", volume); applyVolume(); };
+const probe = new Audio(); probe.volume = .5; // iPhone ignora o volume definido pela página
+$("volumeBox").hidden = probe.volume !== .5; $("volumeNote").hidden = !$("volumeBox").hidden;
 $("voice").onclick = async () => {
-  if (mic) return leaveVoice();
   if (!navigator.mediaDevices?.getUserMedia) return say("Este navegador não libera o microfone. Abra o link no Chrome ou no Safari.");
   joiningVoice = true; paintVoice();
   try {
@@ -1169,8 +1394,77 @@ $("voice").onclick = async () => {
 $("mic").onclick = () => { setMic(!micOpen); tellVoice(); };
 paintVoice();
 
+/* ---------- festa do campeão ---------- */
+let champKey = "", champTimer = null;
+function partyMusic(){ // polca curtinha, tocada duas vezes
+  const melody = [523,659,784,659,880,784,659,523, 587,698,880,698,988,880,784,0, 1047,988,880,784,880,784,659,587, 523,659,784,1047,784,1047,1047,0];
+  [0, 1].forEach(turn => melody.forEach((f, i) => {
+    const t = turn * melody.length * .16 + i * .16;
+    if (f) tone(t, .14, f, f, {type:"square", vol:.1});
+    if (i % 2 === 0) tone(t, .12, i % 4 ? 196 : 131, i % 4 ? 196 : 131, {type:"triangle", vol:.35}); // tuba
+    else noise(t, .04, 5000, .12);
+    if (i % 8 === 7) tone(t, .2, 300, 900, {vol:.2}); // apito
+  }));
+}
+function checkChampion(){
+  const rich = V.players.filter(p => p.chips > 0);
+  const champ = V.phase === "showdown" && V.players.length > 1 && rich.length === 1 ? rich[0] : null;
+  const key = champ ? `${V.handNo}-${champ.name}` : "";
+  if (key === champKey) return;
+  champKey = key; clearTimeout(champTimer); $("champ").hidden = true;
+  if (!champ) return;
+  champTimer = setTimeout(() => { // espera para todos verem a última mão
+    $("dancer").textContent = AVATARS[validAvatar(champ.av)][0];
+    $("champName").textContent = `🏆 ${champ.name} é o CAMPEÃO! 🏆`;
+    const colors = ["#ffd34d","#ff5a7a","#4de1ff","#7dff6a","#c98bff","#fff"];
+    $("confetti").replaceChildren(...Array.from({length:70}, () => {
+      const c = el("i");
+      Object.assign(c.style, {left: randInt(100) + "%", background: colors[randInt(colors.length)], animationDelay: -randInt(3000) / 1000 + "s", animationDuration: 2 + randInt(2000) / 1000 + "s"});
+      return c;
+    }));
+    $("champ").hidden = false;
+    play(partyMusic);
+  }, 3000);
+}
+$("champ").onclick = e => e.stopPropagation();
+$("champClose").onclick = () => $("champ").hidden = true;
+
+/* ---------- chat de texto ---------- */
+const PHRASES = ["Boa mão! 👏", "É blefe! 🤥", "Vai de all-in? 😏", "Que sorte, hein! 🍀", "Essa doeu 😭", "Me empresta umas fichas? 🙏", "Paga o que deve! 💸", "Só mais uma! 😅", "Valeu, pessoal! 👋"];
+const lastChat = new Map();
+let unread = 0;
+const cleanText = t => typeof t === "string" ? t.replace(/\s+/g, " ").trim().slice(0, 100) : "";
+function relayChat(seat, text){
+  text = cleanText(text);
+  if (seat < 0 || !text || Date.now() - (lastChat.get(seat) || 0) < 800) return false;
+  lastChat.set(seat, Date.now());
+  const m = {t:"chat", seat, name: G.players[seat].name, text};
+  conns.forEach(c => { if (c.open) c.send(m); });
+  showChat(seat, m.name, text);
+  return true;
+}
+function showChat(seat, name, text){
+  const line = el("div"); line.append(el("b", "", name + ": "), el("span", "", text));
+  $("chatLog").prepend(line);
+  while ($("chatLog").children.length > 50) $("chatLog").lastChild.remove();
+  if ($("chatPanel").hidden && seat !== V.me) { unread++; paintUnread(); play(SOUNDS.message); }
+  bubbles.set(seat, {text, until: Date.now() + 3000});
+  render();
+  setTimeout(() => { if (bubbles.get(seat)?.until <= Date.now()) { bubbles.delete(seat); render(); } }, 3050);
+}
+function paintUnread(){ $("chatBtn").textContent = unread ? `💬${unread > 9 ? "9+" : unread}` : "💬"; $("chatBtn").classList.toggle("alert", unread > 0); }
+function sendChat(text){
+  if (!cleanText(text)) return;
+  if (isHost) relayChat(0, text); else if (hostConn?.open) hostConn.send({t:"chat", text});
+}
+$("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatInput").value); $("chatInput").value = ""; };
+$("phrases").append(...PHRASES.map(text => { const b = el("button", "", text); b.type = "button"; b.onclick = () => { sendChat(text); $("chatPanel").hidden = true; }; return b; }));
+
 /* ---------- painéis e tela cheia ---------- */
-function openPanel(id){ document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== id || !p.hidden); }
+function openPanel(id){
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== id || !p.hidden);
+  if (!$("chatPanel").hidden) { unread = 0; paintUnread(); }
+}
 document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => openPanel(b.dataset.panel));
 $("stage").addEventListener("click", () => document.querySelectorAll(".panel").forEach(p => p.hidden = true));
 $("full").hidden = !document.documentElement.requestFullscreen; // iPhone não permite
@@ -1183,6 +1477,7 @@ let hintClosed = false;
 const rotateHint = () => $("rotate").hidden = hintClosed || !portraitQuery.matches;
 portraitQuery.addEventListener("change", rotateHint); rotateHint();
 $("rotate").onclick = () => { hintClosed = true; rotateHint(); };
+setTimeout(() => $("rotate").onclick(), 12000); // some sozinho para não cobrir seu nome
 function setRaise(v){
   const o = V.options;
   v = Math.max(o.min, Math.min(o.max, Math.round(v)));
@@ -1213,7 +1508,8 @@ $("reset").onclick = () => {
   if (!confirm("Zerar a partida? Todos voltam às fichas iniciais.")) return;
   clearTimeout(timer); timer = null;
   G.players.forEach(p => Object.assign(p, {chips: G.stack, bet:0, total:0, inHand:false, folded:false, allIn:false, cards:[], show:false, last:""}));
-  Object.assign(G, {phase:"lobby", board:[], turn:-1, dealer:-1, handNo:0, currentBet:0, requests:[], debts:[], busted:[], nextAt:0, paused:false, runout:false, log:["Partida zerada"]}); G.seq++;
+  (G.removed || []).forEach(r => r.chips = G.stack);
+  Object.assign(G, {phase:"lobby", board:[], turn:-1, dealer:-1, handNo:0, currentBet:0, requests:[], debts:[], frozen:[], busted:[], nextAt:0, paused:false, runout:false, log:["Partida zerada"]}); G.seq++;
   sync();
 };
 $("copy").onclick = () => {
