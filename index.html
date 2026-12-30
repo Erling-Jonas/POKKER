@@ -113,6 +113,31 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
   #quick{grid-template-columns:1fr 1fr}
   .panel{right:calc(clamp(176px,24vw,250px) + 8px)}
 }
+#status.urgent{background:#a3161ee6;font-weight:700}
+.plate .bar{position:absolute;left:52px;right:auto;bottom:2px;height:4px;max-width:calc(100% - 66px);border-radius:2px;background:#ffd34d}
+.seat.debtor .plate{border:3px dashed #ff5a5a}
+.fiado{position:absolute;right:-8px;top:-13px;background:#ff3d6e;color:#fff;font-size:12px;font-weight:800;border-radius:8px;padding:1px 6px;white-space:nowrap;animation:wobble .9s ease-in-out infinite}
+@keyframes wobble{0%,100%{rotate:-8deg}50%{rotate:8deg}}
+.patinho{position:absolute;bottom:56px;left:50%;translate:-50% 0;z-index:8;font-size:30px;font-weight:900;color:#ffe14d;-webkit-text-stroke:1.5px #402b00;white-space:nowrap;animation:duck 2s both}
+@keyframes duck{0%{opacity:0;scale:.2;rotate:0deg}15%{opacity:1;scale:1.4;rotate:-12deg}30%{rotate:12deg}45%{rotate:-10deg}60%{scale:1.15;rotate:8deg}85%{opacity:1}100%{opacity:0;translate:-50% -30px}}
+#banner{position:absolute;left:50%;top:38%;translate:-50% -50%;z-index:15;width:max-content;max-width:94%;text-align:center;overflow-wrap:anywhere;background:#d9232e;color:#fff;border:3px solid #fff;border-radius:14px;padding:10px 20px;font-size:clamp(1.1rem,4vw,2rem);font-weight:900;box-shadow:0 8px 30px #000c;pointer-events:none;animation:shake .5s linear 3}
+@keyframes shake{25%{rotate:-4deg;scale:1.1}75%{rotate:4deg}}
+#dock #hurry{background:#d9232e;border-color:#ff8087;font-weight:800;overflow-wrap:anywhere}
+#debts{border:2px solid #ff5a5a;background:#3a1016;border-radius:10px;padding:6px 8px;font-size:.85rem;flex:none}
+#debts h2{margin:0 0 3px;font-size:.75rem;color:#ff9d9d}
+#debtList{max-height:88px;overflow:auto;overflow-wrap:anywhere}
+#debtList strong{color:#ffd34d;font-size:1.05rem}
+#howto{margin-top:8px;font-size:.85rem;background:#d9a32b22;border:1px solid #d9a32b;border-radius:8px;padding:8px}
+#howto ol{margin:6px 0 0;padding-left:18px}
+@media (prefers-reduced-motion:reduce){.fiado,#banner,.patinho{animation:none}}
+#game input{user-select:text;-webkit-user-select:text}
+#voiceBar{position:absolute;left:6px;top:6px;z-index:12;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+#voiceBar button{font-size:.75rem;padding:7px 10px;border-radius:20px;background:#000b}
+#voiceBar #mic{font-size:.85rem;font-weight:700}
+#voiceBar #mic.on{background:#c0202b;border-color:#fff}
+.voz{position:absolute;right:-8px;bottom:-8px;width:24px;height:24px;border-radius:50%;background:#333d;display:flex;align-items:center;justify-content:center;font-size:13px}
+.voz.on{background:#c0202b;box-shadow:0 0 10px 3px #ff5a5a}
+#rotate{top:auto;bottom:4px}
 </style>
 </head>
 <body>
@@ -152,6 +177,8 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
 <section id="game" class="theme0" hidden>
   <div id="stage">
     <button id="rotate" hidden>📱↻ Deite o celular para ver melhor</button>
+    <div id="banner" role="alert" hidden></div>
+    <div id="voiceBar"><button id="voice"></button><button id="mic" hidden></button></div>
     <div id="table">
       <div id="oval"></div>
       <div id="pot" class="spot"></div>
@@ -172,9 +199,11 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
         <div id="quick"><button id="qMin">Mínimo</button><button id="qHalf">½ pote</button><button id="qPot">Pote</button><button id="qAll">All-in</button></div>
       </div>
     </div>
+    <button id="hurry" hidden></button>
+    <div id="debts" hidden><h2>💸 QUEM ESTÁ DEVENDO</h2><div id="debtList"></div></div>
     <div id="hostBar" hidden>
       <button class="primary" id="start">Começar mão</button>
-      <button id="skip">Passar vez de ausente</button>
+      <div class="grid"><button id="pause"></button><button id="lock" title="Impede a entrada de novos jogadores"></button></div>
     </div>
     <div id="menu">
       <button data-panel="reactPanel" aria-label="Reações">😀</button>
@@ -189,6 +218,10 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
   <div class="panel" id="reactPanel" hidden><div id="reactions"></div></div>
   <div class="panel" id="loanPanel" hidden>
     <strong>Empréstimos</strong>
+    <div id="howto" hidden>
+      <b>Suas fichas acabaram! Para pedir emprestado:</b>
+      <ol><li>Escolha um jogador na lista.</li><li>Digite quantas fichas quer.</li><li>Toque em <b>Pedir fichas</b>.</li><li>Espere ele tocar em <b>Emprestar</b>. Se a mão estiver rolando, as fichas chegam quando ela acabar.</li></ol>
+    </div>
     <div class="row" id="askForm" style="margin-top:8px">
       <select id="lender" aria-label="Pedir a quem"></select>
       <input id="loanValue" type="number" min="1" step="1" aria-label="Valor" style="width:110px">
@@ -300,7 +333,7 @@ function startHand(g){
   const heads = g.players.filter(inHand).length === 2;
   const sbI = heads ? g.dealer : nextIdx(g, g.dealer, inHand);
   const bbI = nextIdx(g, sbI, inHand);
-  g.deck = newDeck(); g.board = []; g.phase = "preflop"; g.handNo++; g.seq++;
+  g.deck = newDeck(); g.board = []; g.phase = "preflop"; g.handNo++; g.seq++; g.turnId = (g.turnId || 0) + 1; g.busted = [];
   g.players.filter(inHand).forEach(p => p.cards = [g.deck.pop(), g.deck.pop()]);
   pay(g.players[sbI], g.sb); pay(g.players[bbI], g.bb);
   g.players[sbI].last = "small blind"; g.players[bbI].last = "big blind";
@@ -336,7 +369,7 @@ function act(g, idx, type, to){
   } else return false;
   if (type === "call" && p.allIn) p.last = `all-in ${p.bet}`;
   p.actedAt = g.currentBet;
-  g.seq++;
+  g.seq++; g.turnId = (g.turnId || 0) + 1;
   note(g, `${p.name}: ${p.last}`);
   advance(g, idx);
   return true;
@@ -351,7 +384,7 @@ function advance(g, from){
   nextStreet(g);
 }
 function nextStreet(g){
-  g.turn = -1; g.seq++;
+  g.turn = -1; g.seq++; g.turnId = (g.turnId || 0) + 1;
   g.players.forEach(p => { p.bet = 0; p.actedAt = null; if (!p.folded && !p.allIn) p.last = ""; });
   g.currentBet = 0; g.minRaise = g.bb;
   if (g.phase === "river") return finish(g);
@@ -393,8 +426,9 @@ function finish(g){
       else note(g, `🏆 ${p.name} ganhou ${v}` + (contested ? ` com ${HAND_NAMES[scores.get(p)[0]]}` : ""));
     });
   });
-  chargeInterest(g);
   g.phase = "showdown"; g.turn = -1; g.runout = false; g.seq++;
+  g.busted = g.players.flatMap((p,i) => p.inHand && p.chips === 0 ? [i] : []);
+  settle(g);
 }
 // juros: 10% na hora, +10% a cada 10 mãos sem quitar, no máximo 3 cobranças (30%).
 // Sempre sobre o que falta do valor emprestado, arredondando para cima.
@@ -406,13 +440,24 @@ function chargeInterest(g){
     while (d.charges < due) { d.interest += tenth(d.principal); d.charges++; }
   });
 }
-// empréstimos: só entre as mãos
-function loan(g, me, kind, other, amount){
+// o que foi combinado durante a mão é executado quando ela termina
+function settle(g){
+  (g.debts || []).filter(d => d.paying).forEach(d => { d.paying = false; loan(g, d.from, "repay", d.to, d.id); });
+  chargeInterest(g);
+  (g.requests || []).filter(r => r.approved).forEach(r => {
+    if (!loan(g, r.to, "accept", r.from, r.amount, r.give)) {
+      g.requests = g.requests.filter(x => x !== r);
+      note(g, `Empréstimo a ${g.players[r.from].name} cancelado: faltaram fichas`);
+    }
+  });
+}
+// empréstimos: podem ser pedidos a qualquer momento; as fichas só mudam entre as mãos
+function loan(g, me, kind, other, amount, value = amount){
   const p = g.players[me], o = g.players[other];
-  if (running(g) || !p || !o || p === o) return false;
+  if (!p || !o || p === o) return false;
   g.requests ??= []; g.debts ??= [];
   if (kind === "ask") {
-    if (p.chips > 0 || !Number.isInteger(amount) || amount < 1 || o.chips <= amount) return false;
+    if (p.chips > 0 || (running(g) && p.inHand && !p.folded) || !Number.isInteger(amount) || amount < 1 || o.chips <= amount) return false;
     g.requests = g.requests.filter(r => r.from !== me);
     g.requests.push({from: me, to: other, amount});
     note(g, `${p.name} pediu ${amount} emprestado a ${o.name}`);
@@ -421,11 +466,17 @@ function loan(g, me, kind, other, amount){
     const r = g.requests.find(r => r.from === other && r.to === me && r.amount === amount);
     if (!r) return false;
     if (kind === "accept") {
-      if (p.chips <= amount) return false;
-      p.chips -= amount; o.chips += amount; o.allIn = false;
+      if (!Number.isInteger(value) || value < 1 || value > r.amount || p.chips <= value) return false;
+      if (running(g)) {
+        if (r.approved) return false;
+        r.approved = true; r.give = value; g.seq++;
+        note(g, `${p.name} vai emprestar ${value} a ${o.name} ao fim da mão`);
+        return true;
+      }
+      p.chips -= value; o.chips += value; o.allIn = false;
       g.loanId = (g.loanId || 0) + 1;
-      g.debts.push({id: g.loanId, from: other, to: me, principal: amount, interest: tenth(amount), charges: 1, start: g.handNo});
-      note(g, `${p.name} emprestou ${amount} a ${o.name} (deve ${amount + tenth(amount)})`);
+      g.debts.push({id: g.loanId, from: other, to: me, principal: value, interest: tenth(value), charges: 1, start: g.handNo});
+      note(g, `${p.name} emprestou ${value} a ${o.name} (deve ${value + tenth(value)})`);
     } else note(g, `${p.name} recusou o empréstimo a ${o.name}`);
     g.requests = g.requests.filter(x => x !== r);
   } else if (kind === "repay") {
@@ -433,6 +484,7 @@ function loan(g, me, kind, other, amount){
     const d = g.debts.find(d => d.id === amount && d.from === me && d.to === other);
     const v = d ? Math.min(owed(d), p.chips) : 0;
     if (!v) return false;
+    if (running(g)) { if (d.paying) return false; d.paying = true; g.seq++; return true; }
     const paidInterest = Math.min(v, d.interest);
     d.interest -= paidInterest; d.principal -= v - paidInterest;
     p.chips -= v; o.chips += v;
@@ -445,7 +497,9 @@ function loan(g, me, kind, other, amount){
 // o que cada jogador pode ver
 function viewFor(g, me){
   return {
-    stack: g.stack, sb: g.sb, bb: g.bb, phase: g.phase, board: g.board, dealer: g.dealer, turn: g.turn, seq: g.seq, log: g.log, me,
+    stack: g.stack, sb: g.sb, bb: g.bb, phase: g.phase, board: g.board, dealer: g.dealer, turn: g.turn, seq: g.turnId || 0,
+    turnLeft: g.deadline ? Math.max(0, g.deadline - Date.now()) : 0, nextLeft: g.nextAt ? Math.max(0, g.nextAt - Date.now()) : 0,
+    paused: !!g.paused, locked: !!g.locked, busted: g.busted || [], log: g.log, me,
     pot: g.phase === "showdown" ? 0 : g.players.reduce((s,p) => s + p.total, 0),
     currentBet: g.currentBet, theme: g.theme || 0, handNo: g.handNo, winners: g.phase === "showdown" ? g.winners || [] : [], winCards: g.phase === "showdown" ? g.winCards || [] : [], requests: g.requests || [], debts: g.debts || [],
     options: g.turn === me && me >= 0 ? options(g) : null,
@@ -467,8 +521,8 @@ const store = {
 const PREFIX = "poker-amigos-v1-";
 let peer, isHost = false, G = null, V = null, hostConn = null, room = "", timer = null;
 const conns = new Map(); // cid -> conexão
-let myCid = store.get("cid", sessionStorage);
-if (!myCid) { myCid = Array.from({length:4}, () => randInt(1e9).toString(36)).join(""); store.set("cid", myCid, sessionStorage); }
+let myCid = store.get("cid"), kicked = false; // um só jogador por navegador, mesmo em várias abas
+if (!myCid) { myCid = Array.from({length:4}, () => randInt(1e9).toString(36)).join(""); store.set("cid", myCid); }
 
 const say = t => $("msg").textContent = t;
 let myAvatar = validAvatar(Number(store.get("avatar") ?? randInt(AVATARS.length)));
@@ -508,7 +562,7 @@ function host(saved){
   const name = saved ? null : myName();
   if (!saved && !name) return;
   if (!window.Peer) return say("Não consegui carregar a conexão. Verifique a internet e recarregue.");
-  if (saved) { room = saved.room; G = saved.game;
+  if (saved) { room = saved.room; G = saved.game; G.turnKey = null; G.nextAt = 0;
     (G.debts || []).forEach((d,i) => { if (d.principal === undefined) Object.assign(d, {id: (G.loanId = (G.loanId || 0) + 1), principal: d.amount, interest: 0, charges: 3, start: G.handNo}); }); myCid = G.players[0].cid; G.players.forEach((p,i) => p.online = i === 0); }
   else {
     const stack = +$("stack").value, sb = +$("sb").value, bb = +$("bb").value;
@@ -524,6 +578,7 @@ function host(saved){
   peer.on("open", () => { isHost = true; say(""); enterTable(); sync(); });
   peer.on("error", e => { say("Erro de conexão (" + e.type + "). Recarregue a página e tente de novo."); });
   peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+  peer.on("call", onCall);
   peer.on("connection", c => {
     let cid = null;
     c.on("data", m => {
@@ -533,35 +588,64 @@ function host(saved){
         const name = String(m.name || "").trim().slice(0,16) || "Jogador";
         let i = G.players.findIndex(p => p.cid === m.cid);
         if (i < 0) i = G.players.findIndex((p,k) => k > 0 && !p.online && p.name.toLowerCase() === name.toLowerCase());
+        if (i === 0) return c.send({t:"same"});
         if (i < 0) {
+          if (G.locked) return c.send({t:"locked"});
           if (G.players.length >= 9) return c.send({t:"full"});
           let unique = name, n = 2;
           while (G.players.some(p => p.name === unique)) unique = name + " " + n++;
           addPlayer(G, m.cid, unique); note(G, unique + " entrou na mesa");
-        } else if (i === 0) return;
-        else { G.players[i].cid = m.cid; G.players[i].online = true; }
+        } else {
+          // outra aba do mesmo aparelho: a nova assume o lugar, a antiga sai
+          const old = conns.get(G.players[i].cid);
+          if (old && old !== c) { voiceUsers.delete(G.players[i].cid); conns.delete(G.players[i].cid); old.send({t:"kicked"}); setTimeout(() => old.close(), 500); }
+          G.players[i].cid = m.cid; G.players[i].online = true;
+        }
         G.players.find(p => p.cid === m.cid).av = validAvatar(m.av);
         cid = m.cid; conns.set(cid, c); sync();
       } else if (m.t === "react" && cid) {
         relayReaction(G.players.findIndex(p => p.cid === cid), m.r);
       } else if (m.t === "loan" && cid) {
-        if (loan(G, G.players.findIndex(p => p.cid === cid), m.kind, m.other, m.amount)) sync();
-      } else if (m.t === "act" && cid && m.seq === G.seq) {
+        if (loan(G, G.players.findIndex(p => p.cid === cid), m.kind, m.other, m.amount, m.value)) sync();
+      } else if (m.t === "voice" && cid) {
+        setVoice(cid, m);
+      } else if (m.t === "hurry" && cid) {
+        relayHurry(G.players.findIndex(p => p.cid === cid));
+      } else if (m.t === "act" && cid && m.seq === (G.turnId || 0)) {
         if (act(G, G.players.findIndex(p => p.cid === cid), m.type, m.to)) sync();
       }
     });
     const gone = () => {
       if (!cid || conns.get(cid) !== c) return;
-      conns.delete(cid);
+      conns.delete(cid); voiceUsers.delete(cid);
       const p = G.players.find(p => p.cid === cid);
       if (p) { p.online = false; note(G, p.name + " desconectou"); sync(); }
     };
     c.on("close", gone); c.on("error", gone);
   });
 }
+const TURN_MS = 30000, NEXT_MS = 5000;
+function updateClocks(){
+  if (running(G) && G.turn >= 0) {
+    const key = `${G.handNo}-${G.turnId}`;
+    if (G.turnKey !== key) { G.turnKey = key; G.deadline = Date.now() + TURN_MS; }
+  } else { G.turnKey = null; G.deadline = 0; }
+  const ready = G.players.filter(p => p.online && p.chips > 0).length >= 2;
+  if (G.phase === "showdown" && !G.paused && ready) G.nextAt ||= Date.now() + NEXT_MS;
+  else G.nextAt = 0;
+}
+setInterval(() => {
+  if (!isHost || !G) return;
+  if (G.deadline && Date.now() >= G.deadline) {
+    G.deadline = 0;
+    const p = G.players[G.turn];
+    if (p) { note(G, `⏱ Tempo esgotado para ${p.name}`); if (act(G, G.turn, "fold")) sync(); }
+  } else if (G.nextAt && Date.now() >= G.nextAt) { G.nextAt = 0; if (startHand(G)) sync(); }
+}, 250);
 function sync(){
-  G.players.forEach((p,i) => { const c = conns.get(p.cid); if (c && c.open) c.send({t:"state", view: viewFor(G, i)}); });
-  V = viewFor(G, 0); render();
+  updateClocks();
+  G.players.forEach((p,i) => { const c = conns.get(p.cid); if (c && c.open) c.send({t:"state", view: {...viewFor(G, i), voice: voiceList()}}); });
+  receive({...viewFor(G, 0), voice: voiceList()}); render();
   store.set("mesa", JSON.stringify({room, game: G}));
   if (G.runout && !timer) timer = setTimeout(() => { timer = null; if (G.runout) { G.runout = false; advance(G, G.dealer); sync(); } }, 1500);
 }
@@ -572,22 +656,28 @@ function join(){
   room = $("code").value.trim().toUpperCase();
   if (room.length !== 6) return say("O código tem 6 caracteres.");
   if (!window.Peer) return say("Não consegui carregar a conexão. Verifique a internet e recarregue.");
-  say("Conectando…"); $("join").disabled = true;
+  say("Conectando…"); $("join").disabled = true; kicked = false;
   if (peer) peer.destroy();
   peer = new Peer();
   const fail = t => { say(t); $("join").disabled = false; };
   const wait = setTimeout(() => fail("Não consegui conectar. Confira o código ou tente outra rede (Wi-Fi em vez de 4G, ou o contrário)."), 15000);
   peer.on("error", e => { clearTimeout(wait); fail(e.type === "peer-unavailable" ? "Mesa não encontrada. Confira o código." : "Erro de conexão (" + e.type + ")."); });
+  peer.on("call", onCall);
   peer.on("open", () => {
     hostConn = peer.connect(PREFIX + room, {reliable: true});
     hostConn.on("open", () => hostConn.send({t:"join", cid: myCid, name, av: myAvatar}));
     hostConn.on("data", m => {
       clearTimeout(wait);
+      const home = t => { fail(t); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; };
+      if (m.t === "locked") return fail("Esta mesa está trancada: só volta quem já estava nela.");
+      if (m.t === "same") return fail("Este aparelho já é o anfitrião da mesa.");
+      if (m.t === "kicked") { kicked = true; leaveVoice(false); return home("Você abriu o jogo em outra aba deste aparelho. Continue por lá."); }
+      if (m.t === "hurry") { if (V) showHurry(m.seat); return; }
       if (m.t === "full") return fail("A mesa está cheia (9 jogadores).");
       if (m.t === "react") { if (V) showReaction(m.seat, m.r); return; }
-      if (m.t === "state") { V = m.view; say(""); enterTable(); render(); }
+      if (m.t === "state") { receive(m.view); say(""); enterTable(); render(); }
     });
-    hostConn.on("close", () => { fail("A conexão com o anfitrião caiu. Entre de novo com o mesmo nome."); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; });
+    hostConn.on("close", () => { if (kicked) return; leaveVoice(false); fail("A conexão com o anfitrião caiu. Entre de novo com o mesmo nome."); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; });
   });
 }
 
@@ -635,6 +725,9 @@ const SOUNDS = {
   chips: () => [0, .06, .11, .19].forEach(clink),
   check: () => [0, .14].forEach(t => { tone(t, .08, 180, 90, {vol:.5}); noise(t, .03, 800, .2); }),
   win: () => { [523, 659, 784, 1047].forEach((f,i) => tone(i * .1, .25, f, f, {type:"triangle"})); [.4, .46, .51, .57, .66, .72].forEach(clink); },
+  tick: () => tone(0, .06, 1500, 1500, {type:"square", vol:.12}),
+  hurry: () => [0, .22, .44].forEach(t => { tone(t, .16, 740, 740, {type:"square", vol:.22}); tone(t, .16, 932, 932, {type:"square", vol:.18}); }),
+  quack: at => [0, .28].forEach(t => tone(at + t, .22, 520, 300, {type:"sawtooth", formant:1100, vol:.8, wobble:30})),
   turn: () => { tone(0, .12, 880, 880, {vol:.15}); tone(.13, .2, 1320, 1320, {vol:.15}); }
 };
 // mesma ordem de REACTIONS
@@ -702,18 +795,39 @@ $("reactions").append(...REACTIONS.map(([emoji, label], r) => {
 }));
 
 /* ---------- tela ---------- */
-function sendLoan(kind, other, amount){
-  if (isHost) { if (loan(G, 0, kind, other, amount)) sync(); }
-  else hostConn.send({t:"loan", kind, other, amount});
+function sendLoan(kind, other, amount, value){
+  if (isHost) { if (loan(G, 0, kind, other, amount, value)) sync(); }
+  else hostConn.send({t:"loan", kind, other, amount, value});
+}
+const drafts = new Map(); // o que está sendo digitado em cada pedido
+let loanRows = "";
+// campo de quantia + botão Emprestar
+function lendControls(r, chips){
+  const key = `${r.from}-${r.amount}`, max = Math.min(r.amount, chips - 1);
+  const input = el("input"), note = el("small", "muted"), ok = el("button", "primary", "Emprestar");
+  Object.assign(input, {type:"number", inputMode:"numeric", min:1, max, step:1, value: drafts.get(key) ?? Math.max(max, 0)});
+  input.style.width = "110px"; input.dataset.key = key;
+  input.setAttribute("aria-label", "Quanto emprestar");
+  const check = () => {
+    const v = +input.value, valid = Number.isInteger(v) && v >= 1 && v <= max;
+    ok.disabled = !valid;
+    note.textContent = valid ? `vai dever ${v + tenth(v)}` : max < 1 ? "sem fichas para emprestar" : `digite de 1 a ${max}`;
+  };
+  input.oninput = () => { drafts.set(key, input.value); check(); };
+  ok.onclick = () => { drafts.delete(key); sendLoan("accept", r.from, r.amount, +input.value); };
+  check();
+  return [input, ok, note];
 }
 let loanKey = "";
 function renderLoans(){
   const me = V.players[V.me], between = !["preflop","flop","turn","river"].includes(V.phase);
+  const playingNow = !between && me.inHand && !me.folded;
   const name = i => V.players[i].name;
   const line = (text, ...buttons) => { const d = el("div", "row"); d.style.marginTop = "8px"; d.append(el("span", "", text), ...buttons); return d; };
   const button = (text, run, off) => { const b = el("button", "", text); b.disabled = !!off; b.onclick = run; return b; };
   const lenders = V.players.map((p,i) => ({p,i})).filter(x => x.i !== V.me && x.p.chips > 1);
-  const canAsk = between && me.chips === 0 && lenders.length > 0;
+  const canAsk = me.chips === 0 && !playingNow && lenders.length > 0;
+  $("howto").hidden = !canAsk;
   $("askForm").hidden = !canAsk;
   if (canAsk) {
     const chosen = $("lender").value;
@@ -723,22 +837,30 @@ function renderLoans(){
   }
   const rows = [];
   V.requests.forEach(r => {
-    if (r.to === V.me) rows.push(line(`${name(r.from)} pede ${r.amount} fichas e vai dever ${r.amount + tenth(r.amount)}.`,
-      button("Emprestar", () => sendLoan("accept", r.from, r.amount), !between || me.chips <= r.amount),
-      button("Recusar", () => sendLoan("refuse", r.from, r.amount), !between)));
+    if (r.approved) rows.push(line(`✅ ${name(r.to)} aceitou: ${name(r.from)} recebe ${r.give} ao fim desta mão.`));
+    else if (r.to === V.me) rows.push(line(`${name(r.from)} pede ${r.amount} fichas. Quanto você empresta?`,
+      ...lendControls(r, me.chips),
+      button("Recusar", () => sendLoan("refuse", r.from, r.amount))));
     else if (r.from === V.me) rows.push(line(`Aguardando ${name(r.to)} responder ao pedido de ${r.amount}.`));
   });
   V.debts.forEach(d => {
     const left = d.start + 10 * d.charges - V.handNo;
     const next = d.charges < 3 ? ` · +${tenth(d.principal)} em ${left} ${left === 1 ? "mão" : "mãos"}` : " · não sobe mais";
     rows.push(line(`${name(d.from)} deve ${owed(d)} a ${name(d.to)}${next}`,
-      ...(d.from === V.me ? [button(me.chips < owed(d) && me.chips > 0 ? `Pagar ${me.chips}` : "Pagar", () => sendLoan("repay", d.to, d.id), !between || me.chips === 0)] : [])));
+      ...(d.from === V.me ? [button(d.paying ? "Pagamento ao fim da mão" : me.chips < owed(d) && me.chips > 0 ? `Pagar ${me.chips}` : "Pagar", () => sendLoan("repay", d.to, d.id), d.paying || me.chips === 0)] : [])));
   });
-  $("loanList").replaceChildren(...rows);
-  $("loanEmpty").textContent = canAsk || rows.length ? "" : "Sem dívidas. Quem ficar sem fichas pode pedir emprestado aqui, entre as mãos.";
-  const pending = V.requests.filter(r => r.to === V.me).length;
+  const signature = JSON.stringify([V.requests, V.debts, V.handNo, V.me, me.chips, between, V.players.map(p => p.name)]);
+  if (signature !== loanRows) {
+    loanRows = signature;
+    const typing = document.activeElement?.dataset.key;
+    $("loanList").replaceChildren(...rows);
+    if (typing) $("loanList").querySelector(`[data-key="${typing}"]`)?.focus();
+  }
+  $("loanEmpty").textContent = canAsk || rows.length ? "" : "Sem dívidas. Quem ficar sem fichas pode pedir emprestado aqui.";
+  const pending = V.requests.filter(r => r.to === V.me && !r.approved).length;
   const key = `${pending}-${canAsk}`;
-  $("loanBtn").classList.toggle("alert", between && (pending > 0 || (canAsk && !V.requests.some(r => r.from === V.me))));
+  $("loanBtn").classList.toggle("alert", (pending > 0 || (canAsk && !V.requests.some(r => r.from === V.me))));
+  if (patinhos.get(V.me) > Date.now()) return; // deixa o PATINHO aparecer antes do painel
   if (key !== loanKey && (pending > 0 || canAsk)) { document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "loanPanel"); }
   loanKey = key;
 }
@@ -832,6 +954,7 @@ function render(){
   if (V.handNo < lastHand) animated.clear(); // partida zerada
   lastHand = V.handNo;
   tableSounds();
+  checkBust();
   $("game").className = "theme" + (V.theme || 0);
   const n = V.players.length, order = i => (i - V.dealer - 1 + 2 * n) % n;
   const me = V.players[V.me];
@@ -840,8 +963,8 @@ function render(){
   $("pot").replaceChildren(...(V.pot ? [chipStacks(V.pot - inBets), el("span", "", "Pote: " + V.pot)] : []));
   $("board").replaceChildren(...[0,1,2,3,4].map(i => card(V.board[i], "mesa" + i, "flip", i < 3 ? i * .2 : 0)));
   const turn = V.players[V.turn];
-  $("status").textContent = V.phase === "lobby" ? "Aguardando o anfitrião começar…"
-    : V.phase === "showdown" ? (V.log[0] || "")
+  statusText = V.phase === "lobby" ? "Aguardando o anfitrião começar…"
+    : V.phase === "showdown" ? (V.log.find(t => t.startsWith("🏆")) || "")
     : turn ? (V.turn === V.me ? "Sua vez!" : "Vez de " + turn.name) : "Revelando as cartas…";
   const nodes = [];
   V.players.forEach((p,i) => {
@@ -865,12 +988,23 @@ function render(){
       tag.style.animationDelay = (b.until - 3000 - Date.now()) / 1000 + "s";
       s.append(tag);
     }
+    if (i === V.turn) plate.append(el("i", "bar"));
+    const talking = V.voice?.find(v => v.seat === i);
+    if (talking) plate.append(el("span", "voz" + (talking.open ? " on" : ""), talking.open ? "🎙️" : "🔇"));
+    if (V.debts.some(d => d.from === i)) { s.classList.add("debtor"); plate.append(el("span", "fiado", "🙏 NO FIADO")); }
+    const until = patinhos.get(i);
+    if (until > Date.now()) {
+      const duck = el("div", "patinho", "🦆 PATINHO!");
+      duck.style.animationDelay = (until - 2000 - Date.now()) / 1000 + "s";
+      s.append(duck);
+    }
     nodes.push(s);
     if (p.bet) { const bet = at(el("div", "spot bet"), between(i, .62)); bet.append(chipStacks(p.bet), el("span", "", p.bet)); nodes.push(bet); }
     if (i === V.dealer) nodes.push(at(el("div", "spot dealer", "D"), between(i, .66, .28)));
   });
   $("seats").replaceChildren(...nodes);
   chipMoves();
+  connectVoice();
   $("handName").textContent = me.cards.length && V.board.length >= 3 ? HAND_NAMES[best([...me.cards, ...V.board])[0]] : "";
   const o = V.options;
   $("actions").hidden = !o;
@@ -882,18 +1016,159 @@ function render(){
     const same = s.dataset.seq === String(V.seq), value = +s.value;
     s.min = o.min; s.max = o.max; s.dataset.seq = V.seq; setRaise(same ? value : o.min);
   }
+  const hurry = V.turn >= 0 && V.turn !== V.me && !!V.turnEnd;
+  $("hurry").hidden = !hurry;
+  if (hurry) $("hurry").textContent = `⏰ JOGA LOGO, ${V.players[V.turn].name.toUpperCase()}!`;
+  $("debts").hidden = !V.debts.length;
+  $("debtList").replaceChildren(...V.debts.map(d => {
+    const row = el("div");
+    row.append(el("b", "", V.players[d.from].name), el("span", "", " deve "), el("strong", "", owed(d)), el("span", "", " a "), el("b", "", V.players[d.to].name));
+    return row;
+  }));
+  paintClock();
   $("hostBar").hidden = !isHost;
   if (isHost) {
     const playing = running(G);
     $("start").hidden = playing;
     $("start").textContent = G.handNo ? "Próxima mão" : "Começar mão";
     $("start").disabled = G.players.filter(p => p.online && p.chips > 0).length < 2;
-    $("skip").hidden = !(playing && G.turn >= 0 && !G.players[G.turn].online);
+    $("pause").textContent = G.paused ? "▶ Retomar" : "⏸ Pausar";
+    $("lock").textContent = G.locked ? "🔒 Trancada" : "🔓 Trancar";
   }
   $("reset").hidden = !isHost;
   renderLoans();
   $("log").replaceChildren(...V.log.map(t => el("div", "", t)));
 }
+/* ---------- cronômetro, apressar e zoeiras ---------- */
+let statusText = "", lastTick = 0, seenBust = null;
+const patinhos = new Map(); // lugar -> até quando mostrar
+function receive(view){
+  view.turnEnd = view.turnLeft ? performance.now() + view.turnLeft : 0;
+  view.nextEnd = view.nextLeft ? performance.now() + view.nextLeft : 0;
+  V = view;
+}
+function paintClock(){
+  if (!V) return;
+  const secs = end => Math.max(0, Math.ceil((end - performance.now()) / 1000));
+  let text = statusText;
+  if (V.turnEnd) {
+    const t = secs(V.turnEnd);
+    text += ` ⏱ ${t}s`;
+    if (V.turn === V.me && t <= 5 && t > 0 && t !== lastTick) play(SOUNDS.tick);
+    lastTick = t;
+    const bar = document.querySelector(".seat.turn .bar");
+    if (bar) bar.style.width = Math.min(100, (V.turnEnd - performance.now()) / 300) + "%";
+  } else if (V.nextEnd) text += ` · Próxima mão em ${secs(V.nextEnd)}s`;
+  else if (V.paused && V.phase === "showdown") text += " · ⏸ Pausado";
+  $("status").textContent = text;
+  $("status").classList.toggle("urgent", !!V.turnEnd && secs(V.turnEnd) <= 10);
+}
+setInterval(paintClock, 200);
+function checkBust(){
+  const key = V.phase === "showdown" ? V.handNo : null;
+  if (seenBust !== null && key && key !== seenBust && V.busted.length) {
+    V.busted.forEach(i => patinhos.set(i, Date.now() + 2000));
+    play(SOUNDS.quack, .3);
+    setTimeout(() => { patinhos.clear(); render(); }, 2100);
+  }
+  seenBust = key || seenBust || 0;
+}
+let bannerTimer = null, lastHurry = new Map();
+function showHurry(seat){
+  const p = V.players[seat]; if (!p) return;
+  const b = $("banner");
+  b.textContent = `⏰ JOGA LOGO, ${p.name.toUpperCase()}!`;
+  b.hidden = false; b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.hidden = true, 2000);
+  play(SOUNDS.hurry);
+  if (seat === V.me) navigator.vibrate?.([200, 100, 200]);
+}
+function relayHurry(from){
+  if (from < 0 || !running(G) || G.turn < 0 || G.turn === from || Date.now() - (lastHurry.get(from) || 0) < 5000) return;
+  lastHurry.set(from, Date.now());
+  conns.forEach(c => { if (c.open) c.send({t:"hurry", seat: G.turn}); });
+  showHurry(G.turn);
+}
+$("hurry").onclick = () => isHost ? relayHurry(0) : hostConn.send({t:"hurry"});
+
+/* ---------- chat de voz: o áudio vai direto de um aparelho para outro ---------- */
+let mic = null, micOpen = false, joiningVoice = false;
+const voiceUsers = new Map(); // no anfitrião: cid -> {id, open}
+const calls = new Map();      // id do outro aparelho -> {call, audio, since, live}
+const waiting = new Map();    // ligações que chegaram antes da lista atualizar
+function voiceList(){
+  return G.players.flatMap((p, seat) => voiceUsers.has(p.cid) ? [{seat, ...voiceUsers.get(p.cid)}] : []);
+}
+function setVoice(cid, m){
+  if (m.on && typeof m.id === "string") voiceUsers.set(cid, {id: m.id.slice(0, 80), open: !!m.open});
+  else voiceUsers.delete(cid);
+  sync();
+}
+function tellVoice(){
+  const m = {t:"voice", on: !!mic, id: peer.id, open: micOpen};
+  if (isHost) setVoice(myCid, m); else if (hostConn?.open) hostConn.send(m);
+  paintVoice();
+}
+function paintVoice(){
+  const join = $("voice"), talk = $("mic");
+  join.textContent = mic ? "📴 Sair da voz" : joiningVoice ? "Abrindo…" : "🎧 Entrar na voz";
+  join.disabled = joiningVoice;
+  talk.hidden = !mic;
+  talk.textContent = micOpen ? "🎙️ Microfone LIGADO" : "🔇 Microfone desligado";
+  talk.classList.toggle("on", micOpen);
+  talk.setAttribute("aria-pressed", micOpen);
+}
+function setMic(open){
+  micOpen = open;
+  mic?.getAudioTracks().forEach(t => t.enabled = open);
+}
+function dropCall(id){
+  const c = calls.get(id); if (!c) return;
+  calls.delete(id); c.audio.srcObject = null; c.call.close();
+}
+function track(call){
+  const id = call.peer, entry = {call, audio: new Audio(), since: Date.now(), live: false};
+  entry.audio.autoplay = true;
+  dropCall(id); calls.set(id, entry);
+  call.on("stream", stream => { entry.live = true; entry.audio.srcObject = stream; entry.audio.play().catch(() => {}); });
+  const end = () => { if (calls.get(id) === entry) dropCall(id); };
+  call.on("close", end); call.on("error", end);
+}
+function onCall(call){ waiting.set(call.peer, call); connectVoice(); }
+// liga para quem falta e desliga de quem saiu; de cada dupla, só um lado faz a ligação
+function connectVoice(){
+  if (!mic || !V?.voice || !peer?.open) return;
+  const others = new Set(V.voice.map(v => v.id).filter(id => id !== peer.id));
+  [...calls.keys()].forEach(id => { const c = calls.get(id); if (!others.has(id) || (!c.live && Date.now() - c.since > 10000)) dropCall(id); });
+  others.forEach(id => {
+    const incoming = waiting.get(id);
+    if (incoming) { waiting.delete(id); track(incoming); incoming.answer(mic); }
+    else if (!calls.has(id) && peer.id < id) { const call = peer.call(id, mic); if (call) track(call); }
+  });
+}
+setInterval(connectVoice, 3000);
+// celulares às vezes só tocam o áudio depois de um toque
+addEventListener("pointerdown", () => calls.forEach(c => { if (c.audio.srcObject && c.audio.paused) c.audio.play().catch(() => {}); }));
+function leaveVoice(tell = true){
+  mic?.getTracks().forEach(t => t.stop());
+  mic = null; micOpen = false; waiting.clear();
+  [...calls.keys()].forEach(dropCall);
+  if (tell) tellVoice(); else paintVoice();
+}
+$("voice").onclick = async () => {
+  if (mic) return leaveVoice();
+  if (!navigator.mediaDevices?.getUserMedia) return say("Este navegador não libera o microfone. Abra o link no Chrome ou no Safari.");
+  joiningVoice = true; paintVoice();
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+    setMic(false); // entra com o microfone desligado
+  } catch { say("Não consegui usar o microfone. Permita o acesso nas configurações do site e tente de novo."); }
+  joiningVoice = false;
+  if (mic) tellVoice(); else paintVoice();
+};
+$("mic").onclick = () => { setMic(!micOpen); tellVoice(); };
+paintVoice();
+
 /* ---------- painéis e tela cheia ---------- */
 function openPanel(id){ document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== id || !p.hidden); }
 document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => openPanel(b.dataset.panel));
@@ -932,12 +1207,13 @@ $("qHalf").onclick = () => potRaise(.5);
 $("qPot").onclick = () => potRaise(1);
 $("qAll").onclick = () => setRaise(V.options.max);
 $("start").onclick = () => { if (startHand(G)) sync(); };
-$("skip").onclick = () => { const i = G.turn; if (i >= 0 && !G.players[i].online && act(G, i, options(G).toCall ? "fold" : "call")) sync(); };
+$("pause").onclick = () => { G.paused = !G.paused; sync(); };
+$("lock").onclick = () => { G.locked = !G.locked; sync(); };
 $("reset").onclick = () => {
   if (!confirm("Zerar a partida? Todos voltam às fichas iniciais.")) return;
   clearTimeout(timer); timer = null;
   G.players.forEach(p => Object.assign(p, {chips: G.stack, bet:0, total:0, inHand:false, folded:false, allIn:false, cards:[], show:false, last:""}));
-  Object.assign(G, {phase:"lobby", board:[], turn:-1, dealer:-1, handNo:0, currentBet:0, requests:[], debts:[], runout:false, log:["Partida zerada"]}); G.seq++;
+  Object.assign(G, {phase:"lobby", board:[], turn:-1, dealer:-1, handNo:0, currentBet:0, requests:[], debts:[], busted:[], nextAt:0, paused:false, runout:false, log:["Partida zerada"]}); G.seq++;
   sync();
 };
 $("copy").onclick = () => {
