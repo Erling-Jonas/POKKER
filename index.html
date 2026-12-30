@@ -168,6 +168,37 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
 @keyframes fall{to{translate:0 110vh;rotate:720deg}}
 @keyframes dance{0%,100%{transform:translateX(-30px) rotate(-18deg)}25%{transform:translateY(-22px) scale(1.1)}50%{transform:translateX(30px) rotate(18deg)}75%{transform:translateY(-22px) scaleX(-1.1)}}
 @media (prefers-reduced-motion:reduce){.choro *,#dancer,#confetti i{animation:none!important}#confetti{display:none}}
+#dock{overflow:hidden;gap:5px}
+#play{flex:none;border:2px solid transparent;border-radius:10px;padding:2px}
+#play.mine{border-color:#ffd34d;background:#d9a32b1f}
+#actions{display:block}
+#actions button:disabled,#slider:disabled{opacity:.3}
+#dock #raise{height:36px;white-space:nowrap;overflow:hidden;padding:4px}
+#dock .grid button{height:36px;white-space:nowrap;overflow:hidden;padding:4px}
+#slider{height:18px;margin:4px 0;display:block}
+#quick{grid-template-columns:repeat(4,1fr)}
+#dock #quick button{padding:5px 0;font-size:.7rem}
+#extra{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+#extra>*{flex:none}
+#foot{flex:none}
+#dock #menu button{width:38px;height:32px}
+#meta{line-height:1.2}
+#game.myturn::after{content:"";position:absolute;inset:0;border:5px solid #ffd34d;pointer-events:none;z-index:25;animation:turnflash .7s ease-in-out 4 both}
+@keyframes turnflash{0%,100%{opacity:0}50%{opacity:1}}
+@media (orientation:portrait){
+  #dock{height:min(320px,46dvh);max-height:none}
+  .panel:not(.top){bottom:calc(min(320px,46dvh) + 8px);max-height:calc(100% - min(320px,46dvh) - 16px)}
+}
+@media (orientation:landscape){
+  #dock{padding:4px 6px}
+  #quick{grid-template-columns:repeat(4,1fr)}
+}
+@media (orientation:landscape) and (max-height:430px){
+  #meta{display:none}
+  #dock #menu{display:grid;grid-template-columns:repeat(4,1fr)}
+  #dock #menu button{width:auto;height:30px}
+}
+@media (prefers-reduced-motion:reduce){#game.myturn::after{animation:none;opacity:0}}
 </style>
 </head>
 <body>
@@ -177,6 +208,7 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
 
 
 <section id="home">
+  <div class="box" id="comeback" hidden><button class="primary" id="askBack" style="width:100%"></button></div>
   <div class="box">
     <label>Seu nome <input id="name" maxlength="16" autocomplete="off"></label>
     <div class="muted">Escolha seu avatar</div>
@@ -226,32 +258,36 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
     </div>
   </div>
   <div id="dock">
-    <div id="handName"></div>
-    <div id="actions" hidden>
-      <div class="grid"><button class="danger" id="fold">Desistir</button><button id="call"></button></div>
-      <button class="primary" id="raise"></button>
-      <div id="raiseBox">
+    <div id="play">
+      <div id="handName"></div>
+      <div id="actions">
+        <div class="grid"><button class="danger" id="fold">Desistir</button><button id="call">Passar</button></div>
+        <button class="primary" id="raise">Aumentar</button>
         <input type="range" id="slider" aria-label="Valor da aposta">
-        <div id="quick"><button id="qMin">Mínimo</button><button id="qHalf">½ pote</button><button id="qPot">Pote</button><button id="qAll">All-in</button></div>
+        <div id="quick"><button id="qMin">Mín.</button><button id="qHalf">½ pote</button><button id="qPot">Pote</button><button id="qAll">All-in</button></div>
       </div>
     </div>
-    <button id="hurry" hidden></button>
-    <div id="debts" hidden><h2>💸 QUEM ESTÁ DEVENDO</h2><div id="debtList"></div></div>
-    <div id="hostBar" hidden>
-      <button class="primary" id="start">Começar mão</button>
-      <div class="grid"><button id="pause"></button><button id="lock" title="Impede a entrada de novos jogadores"></button></div>
+    <div id="extra">
+      <button id="hurry" hidden></button>
+      <div id="debts" hidden><h2>💸 QUEM ESTÁ DEVENDO</h2><div id="debtList"></div></div>
+      <div id="hostBar" hidden>
+        <button class="primary" id="start">Começar mão</button>
+        <div class="grid"><button id="pause"></button><button id="lock" title="Impede a entrada de novos jogadores"></button></div>
+      </div>
     </div>
-    <div id="menu">
+    <div id="foot">
+      <div id="menu">
       <button data-panel="chatPanel" id="chatBtn" aria-label="Chat de texto">💬</button>
       <button data-panel="reactPanel" aria-label="Reações">😀</button>
       <button data-panel="playersPanel" id="playersBtn" aria-label="Jogadores" hidden>👥</button>
       <button data-panel="loanPanel" id="loanBtn" aria-label="Empréstimos">💰</button>
-      <button data-panel="logPanel" aria-label="Histórico">📜</button>
+      <button data-panel="logPanel" aria-label="Histórico e teste de vibração">📜</button>
       <button id="mute"></button>
       <button id="copy" aria-label="Copiar convite" title="Copiar convite">🔗</button>
       <button id="full" aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>
     <div id="meta">Mesa <strong id="roomCode"></strong><br><span id="info"></span></div>
+    </div>
   </div>
   <div class="panel top" id="chatPanel" hidden>
     <form class="row" id="chatForm"><input id="chatInput" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Escreva aqui…" aria-label="Mensagem"><button class="primary">Enviar</button></form>
@@ -282,6 +318,8 @@ label{display:block;margin:10px 0;font-size:.9rem;color:#b8c5d1}
     <div class="muted" id="loanEmpty" style="margin-top:8px"></div>
   </div>
   <div class="panel" id="logPanel" hidden>
+    <button id="vibeTest" hidden style="margin-bottom:10px">📳 Testar vibração</button>
+    <div class="muted" id="vibeNote"></div>
     <div id="log"></div>
     <button id="reset" style="margin-top:10px" hidden>Zerar partida</button>
   </div>
@@ -638,6 +676,7 @@ const store = {
 const PREFIX = "poker-amigos-v1-";
 let peer, isHost = false, G = null, V = null, hostConn = null, room = "", timer = null;
 const conns = new Map(); // cid -> conexão
+const lobby = new Map(); // removidos aguardando autorização: cid -> conexão
 let myCid = store.get("cid"), kicked = false; // um só jogador por navegador, mesmo em várias abas
 if (!myCid) { myCid = Array.from({length:4}, () => randInt(1e9).toString(36)).join(""); store.set("cid", myCid); }
 
@@ -706,7 +745,8 @@ function host(saved){
         if (G.banned?.includes(m.cid)) {
           const who = G.players.find(p => p.cid === m.cid) || G.removed?.find(r => r.cid === m.cid);
           if (who && !who.asked) { who.asked = true; say(`${who.name} quer voltar. Abra 👥 para autorizar.`); setTimeout(() => say(""), 6000); sync(); }
-          return c.send({t:"banned"});
+          lobby.set(m.cid, c);
+          return c.send({t:"banned", asked: true});
         }
         const name = String(m.name || "").trim().slice(0,16) || "Jogador";
         let i = G.players.findIndex(p => p.cid === m.cid);
@@ -795,30 +835,46 @@ function join(){
   if (room.length !== 6) return say("O código tem 6 caracteres.");
   if (!window.Peer) return say("Não consegui carregar a conexão. Verifique a internet e recarregue.");
   say("Conectando…"); $("join").disabled = true; kicked = false;
-  if (peer) peer.destroy();
+  const oldPeer = peer;
+  hostConn = null; // avisos da ligação antiga passam a ser ignorados
+  oldPeer?.destroy();
   peer = new Peer();
   const fail = t => { say(t); $("join").disabled = false; };
   const wait = setTimeout(() => fail("Não consegui conectar. Confira o código ou tente outra rede (Wi-Fi em vez de 4G, ou o contrário)."), 15000);
   peer.on("error", e => { clearTimeout(wait); fail(e.type === "peer-unavailable" ? "Mesa não encontrada. Confira o código." : "Erro de conexão (" + e.type + ")."); });
   peer.on("call", onCall);
   peer.on("open", () => {
-    hostConn = peer.connect(PREFIX + room, {reliable: true});
-    hostConn.on("open", () => hostConn.send({t:"join", cid: myCid, name, av: myAvatar}));
-    hostConn.on("data", m => {
+    const conn = hostConn = peer.connect(PREFIX + room, {reliable: true});
+    const hello = () => conn.send({t:"join", cid: myCid, name, av: myAvatar});
+    conn.on("open", hello);
+    conn.on("data", m => {
+      if (conn !== hostConn) return;
       clearTimeout(wait);
       const home = t => { fail(t); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; };
       if (m.t === "locked") return fail("Esta mesa está trancada: só volta quem já estava nela.");
       if (m.t === "same") return fail("Este aparelho já é o anfitrião da mesa.");
       if (m.t === "kicked") { kicked = true; leaveVoice(false); return home("Você abriu o jogo em outra aba deste aparelho. Continue por lá."); }
-      if (m.t === "banned") { kicked = true; leaveVoice(false); return home("O dono da mesa removeu você. Para voltar, peça autorização a ele e toque em Entrar."); }
+      if (m.t === "banned") {
+        kicked = true; leaveVoice(false); showComeback(!!m.asked);
+        return home(m.asked ? "Pedido enviado. Aguarde o dono da mesa autorizar." : "O dono da mesa removeu você.");
+      }
+      if (m.t === "allowed") { kicked = false; say("Autorizado! Voltando…"); return hello(); }
       if (m.t === "chat") { if (V) showChat(m.seat, m.name, m.text); return; }
       if (m.t === "hurry") { if (V) showHurry(m.seat); return; }
       if (m.t === "full") return fail("A mesa está cheia (9 jogadores).");
       if (m.t === "react") { if (V) showReaction(m.seat, m.r); return; }
-      if (m.t === "state") { receive(m.view); say(""); enterTable(); render(); }
+      if (m.t === "state") { $("comeback").hidden = true; receive(m.view); say(""); enterTable(); render(); }
     });
-    hostConn.on("close", () => { if (kicked) return; leaveVoice(false); fail("A conexão com o anfitrião caiu. Entre de novo com o mesmo nome."); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; });
+    conn.on("close", () => {
+      if (conn !== hostConn) return;
+      if (kicked) { if (!$("comeback").hidden) showComeback(false); return; }
+      leaveVoice(false); fail("A conexão com o anfitrião caiu. Entre de novo com o mesmo nome."); $("game").hidden = true; $("home").hidden = false; document.querySelector("main").hidden = false; });
   });
+}
+function showComeback(waiting){
+  $("comeback").hidden = false;
+  $("askBack").disabled = waiting;
+  $("askBack").textContent = waiting ? "⏳ Aguardando o dono autorizar…" : "🙋 Pedir para voltar";
 }
 
 /* ---------- sons (gerados pelo navegador, sem arquivos) ---------- */
@@ -1002,6 +1058,7 @@ function renderLoans(){
   const key = `${pending}-${canAsk}`;
   $("loanBtn").classList.toggle("alert", (pending > 0 || (canAsk && !V.requests.some(r => r.from === V.me))));
   if (patinhos.get(V.me) > Date.now()) return; // deixa o PATINHO aparecer antes do painel
+  if (V.options) return; // na sua vez nada abre por cima
   if (key !== loanKey && (pending > 0 || canAsk)) { document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "loanPanel"); }
   loanKey = key;
 }
@@ -1024,17 +1081,44 @@ function card(c, key, anim = "deal", delay = 0){
   if (left > -0.45) { d.classList.add(anim); d.style.animationDelay = left + "s"; }
   return d;
 }
-function send(type, to){
-  if (isHost) { if (act(G, 0, type, to)) sync(); }
-  else hostConn.send({t:"act", type, to, seq: V.seq});
-  $("actions").hidden = true;
+function renderActions(){
+  const o = V.options, me = V.players[V.me];
+  ["fold","call","raise","slider","qMin","qHalf","qPot","qAll"].forEach(id => $(id).disabled = !o);
+  $("play").classList.toggle("mine", !!o);
+  $("game").classList.toggle("myturn", !!o);
+  if (!o) { $("call").textContent = "Passar / Pagar"; $("raise").textContent = "Aumentar"; return; }
+  $("call").textContent = o.toCall ? (o.toCall >= me.chips ? "All-in " : "Pagar ") + o.toCall : "Passar";
+  if (!o.canRaise) {
+    ["raise","slider","qMin","qHalf","qPot","qAll"].forEach(id => $(id).disabled = true);
+    $("raise").textContent = "Aumentar"; return;
+  }
+  const s = $("slider"); s.step = 1;
+  // não devolve o controle ao mínimo quando a tela é redesenhada na mesma vez
+  const turn = `${V.handNo}-${V.seq}`, same = s.dataset.turn === turn, value = +s.value;
+  s.min = o.min; s.max = o.max; s.dataset.turn = turn; setRaise(same ? value : o.min);
 }
+function send(type, to){
+  if (isHost) { if (act(G, 0, type, to)) sync(); return; }
+  const turn = `${V.handNo}-${V.seq}`;
+  if (!hostConn?.open) return reconnect();
+  hostConn.send({t:"act", type, to, seq: V.seq});
+  ["fold","call","raise"].forEach(id => $(id).disabled = true);
+  setTimeout(() => { if (V.options && `${V.handNo}-${V.seq}` === turn) { renderActions(); reconnect(); } }, 4000);
+}
+// refaz a ligação com o anfitrião sem precisar atualizar a página
+function reconnect(){
+  if (isHost || kicked || $("game").hidden) return;
+  say("Reconectando à mesa…");
+  leaveVoice(false);
+  join();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !isHost && hostConn && !hostConn.open) reconnect(); });
 /* ---------- mesa ---------- */
 let layout = {portrait:false, W:1000, H:580, cx:500, cy:282, rx:415, ry:210};
 function fitTable(){
   const st = $("stage"), w = st.clientWidth, h = st.clientHeight;
   if (!w || !h) return;
-  const portrait = w / h < .95;
+  const portrait = w / h < 1.15;
   const changed = portrait !== layout.portrait;
   layout = portrait ? {portrait, W:600, H:900, cx:300, cy:445, rx:224, ry:362}
                     : {portrait, W:1000, H:580, cx:500, cy:282, rx:415, ry:210};
@@ -1123,6 +1207,7 @@ let lastHand = 0;
 function render(){
   if (V.handNo < lastHand) animated.clear(); // partida zerada
   lastHand = V.handNo;
+  renderActions(); // primeiro, para os botões nunca ficarem para trás
   tableSounds();
   checkBust();
   checkTurn();
@@ -1188,16 +1273,6 @@ function render(){
   chipMoves();
   connectVoice();
   $("handName").textContent = me.cards.length && V.board.length >= 3 ? HAND_NAMES[best([...me.cards, ...V.board])[0]] : "";
-  const o = V.options;
-  $("actions").hidden = !o;
-  if (o) {
-    $("call").textContent = o.toCall ? (o.toCall >= me.chips ? "All-in " : "Pagar ") + o.toCall : "Passar";
-    $("raise").hidden = $("raiseBox").hidden = !o.canRaise;
-    const s = $("slider"); s.step = 1;
-    // não devolve o controle ao mínimo quando a tela é redesenhada na mesma vez
-    const same = s.dataset.seq === String(V.seq), value = +s.value;
-    s.min = o.min; s.max = o.max; s.dataset.seq = V.seq; setRaise(same ? value : o.min);
-  }
   const hurry = V.turn >= 0 && V.turn !== V.me && !!V.turnEnd;
   $("hurry").hidden = !hurry;
   if (hurry) $("hurry").textContent = `⏰ JOGA LOGO, ${V.players[V.turn].name.toUpperCase()}!`;
@@ -1226,7 +1301,11 @@ function render(){
       return row;
     };
     const seated = G.players.map((p, i) => ({p, i})).slice(1), out = G.removed || [];
-    const back = r => () => { allow(G, r.cid); say(`Autorizado. Peça a ${r.name} para tocar em Entrar.`); setTimeout(() => say(""), 6000); sync(); };
+    const back = r => () => {
+      allow(G, r.cid);
+      const waiting = lobby.get(r.cid); lobby.delete(r.cid);
+      if (waiting?.open) waiting.send({t:"allowed"});
+      say(waiting?.open ? `${r.name} está voltando.` : `Autorizado. Peça a ${r.name} para tocar em Entrar.`); setTimeout(() => say(""), 6000); sync(); };
     const rows = seated.map(({p, i}) => p.kicked
       ? entry(`${p.name} · sai ao fim da mão${p.asked ? " · quer voltar" : ""}`, "Permitir voltar", "primary", back(p))
       : entry(p.name + (p.online ? "" : " (desconectado)"), "Expulsar", "danger", () => expel(i)));
@@ -1255,6 +1334,7 @@ function paintClock(){
     const t = secs(V.turnEnd);
     text += ` ⏱ ${t}s`;
     if (V.turn === V.me && t <= 5 && t > 0 && t !== lastTick) play(SOUNDS.tick);
+    if (V.turn === V.me && t === 10 && t !== lastTick) buzz([300, 150, 300]);
     lastTick = t;
     const bar = document.querySelector(".seat.turn .bar");
     if (bar) bar.style.width = Math.min(100, (V.turnEnd - performance.now()) / 300) + "%";
@@ -1264,12 +1344,12 @@ function paintClock(){
   $("status").classList.toggle("urgent", !!V.turnEnd && secs(V.turnEnd) <= 10);
 }
 setInterval(paintClock, 200);
-const phone = matchMedia("(pointer:coarse)").matches;
-const buzz = pattern => { if (phone) navigator.vibrate?.(pattern); }; // iPhone não permite
+const phone = matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 1;
+const buzz = pattern => phone && !!navigator.vibrate && navigator.vibrate(pattern); // iPhone não permite
 let buzzed = "";
 function checkTurn(){
   const key = `${V.handNo}-${V.seq}`;
-  if (V.turn === V.me && V.turnEnd && key !== buzzed) { buzzed = key; buzz([300, 120, 300]); }
+  if (V.turn === V.me && V.turnEnd && key !== buzzed) { buzzed = key; buzz([600, 200, 600]); }
 }
 function checkBust(){
   const key = V.phase === "showdown" ? V.handNo : null;
@@ -1460,6 +1540,13 @@ function sendChat(text){
 $("chatForm").onsubmit = e => { e.preventDefault(); sendChat($("chatInput").value); $("chatInput").value = ""; };
 $("phrases").append(...PHRASES.map(text => { const b = el("button", "", text); b.type = "button"; b.onclick = () => { sendChat(text); $("chatPanel").hidden = true; }; return b; }));
 
+$("vibeTest").hidden = !phone;
+$("vibeTest").onclick = () => {
+  $("vibeNote").textContent = buzz([600, 200, 600])
+    ? "Se não vibrou, ligue a vibração nas configurações do celular e desative o modo Não perturbe."
+    : "Este celular ou navegador não permite vibração (é o caso do iPhone). O aviso será pela tela e pelo som.";
+};
+
 /* ---------- painéis e tela cheia ---------- */
 function openPanel(id){
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== id || !p.hidden);
@@ -1493,6 +1580,7 @@ $("ask").onclick = () => {
 };
 $("create").onclick = () => host();
 $("join").onclick = join;
+$("askBack").onclick = () => { $("askBack").disabled = true; join(); };
 $("fold").onclick = () => send("fold");
 $("call").onclick = () => send("call");
 $("raise").onclick = () => send("raise", +$("slider").value);
